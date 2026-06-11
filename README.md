@@ -1,4 +1,4 @@
-# Consultax Ec — Consulta de Identidad y Contribuyentes
+# Consultas Datos SRI — Consulta de Identidad y Contribuyentes
 
 Página web que consulta **datos públicos del SRI Ecuador** por **Cédula**, **RUC** o **Pasaporte**.
 Proyecto: **Contador Dvs**.
