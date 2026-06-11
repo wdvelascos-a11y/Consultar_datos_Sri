@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Consultax Ec — Consulta de Identidad y Contribuyentes (SRI)</title>
+<link rel="icon" type="image/png" href="logo.png" />
+<style>
+  :root {
+    --navy: #0e2a47; --navy2: #173e63; --steel: #3b6ea5; --bright: #4a90d9;
+    --bg: #eef3f9; --card: #ffffff; --line: #d8e1ec;
+    --txt: #1e293b; --muted: #64748b; --ok: #0f9d58; --err: #d93025;
+    --shadow: 0 10px 30px rgba(14,42,71,.10);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--txt); min-height: 100vh;
+  }
+
+  /* ===== Encabezado de marca ===== */
+  .hero {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy2) 45%, var(--steel) 100%);
+    color: #fff; padding: 22px 16px; box-shadow: var(--shadow);
+  }
+  .hero-in { max-width: 760px; margin: 0 auto; display: flex; align-items: center; gap: 16px; }
+  .hero img { width: 56px; height: 56px; border-radius: 12px; flex: none; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  .brand { font-size: 1.5rem; font-weight: 800; letter-spacing: -.01em; line-height: 1; }
+  .brand span { color: var(--bright); }
+  .tagline { color: #c7d7e8; font-size: .82rem; margin-top: 5px; }
+
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; margin-bottom: 18px; box-shadow: var(--shadow); }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+  select, input {
+    width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: #fff; color: var(--txt); font-size: 1rem; outline: none; transition: border-color .15s;
+  }
+  select:focus, input:focus { border-color: var(--bright); box-shadow: 0 0 0 3px rgba(74,144,217,.15); }
+  .col-tipo { flex: 1 1 170px; } .col-num { flex: 2 1 240px; }
+  button {
+    margin-top: 16px; width: 100%; padding: 13px; border: none; border-radius: 10px;
+    background: var(--navy2); color: #fff; font-weight: 700; font-size: 1rem; cursor: pointer; transition: background .15s;
+  }
+  button:hover { background: var(--navy); }
+  button:disabled { opacity: .6; cursor: progress; }
+  .hint { font-size: .78rem; color: var(--muted); margin-top: 10px; }
+
+  .msg { padding: 12px 14px; border-radius: 10px; font-size: .9rem; }
+  .msg.err { background: #fdecea; color: var(--err); border: 1px solid #f6c7c2; }
+
+  .result h2 { font-size: 1.15rem; margin: 0 0 2px; color: var(--navy); }
+  .result .ruc { color: var(--muted); font-size: .85rem; margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } .hero img { width: 46px; height: 46px; } .brand { font-size: 1.25rem; } }
+  .field { background: #f7fafd; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .field .k { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+  .field .v { font-size: .95rem; margin-top: 3px; word-break: break-word; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700; }
+  .b-ok { background: #e3f4ea; color: var(--ok); }
+  .b-no { background: #fdecea; color: var(--err); }
+  .b-mut { background: #eef2f7; color: var(--muted); }
+  .section-title { font-size: .78rem; color: var(--navy); text-transform: uppercase; letter-spacing: .05em; margin: 22px 0 8px; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  th, td { text-align: left; padding: 9px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .footer { color: var(--muted); font-size: .75rem; text-align: center; margin-top: 6px; }
+  .footer a { color: var(--steel); text-decoration: none; }
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #fff;
+    border-top-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -3px; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-in">
+      <img src="logo.png" alt="Consultax Ec" />
+      <div>
+        <div class="brand">Consultax <span>Ec</span></div>
+        <div class="tagline">Consulta de Identidad y Contribuyentes · SRI Ecuador</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="card">
+      <div class="row">
+        <div class="col-tipo">
+          <label for="tipo">Tipo de documento</label>
+          <select id="tipo">
+            <option value="cedula">Cédula</option>
+            <option value="ruc">RUC</option>
+            <option value="pasaporte">Pasaporte</option>
+          </select>
+        </div>
+        <div class="col-num">
+          <label for="numero">Número</label>
+          <input id="numero" type="text" inputmode="numeric" autocomplete="off" placeholder="Ingrese el número" />
+        </div>
+      </div>
+      <button id="btn">Consultar</button>
+      <p class="hint" id="hint"></p>
+    </div>
+
+    <div id="out"></div>
+
+    <p class="footer">
+      Fuente: Servicio de Rentas Internas (datos de acceso público). No se almacenan las consultas.<br/>
+      <strong>Consultax Ec</strong> · Proyecto Contador Dvs
+    </p>
+  </div>
+
+<script>
+  // ====== CONFIGURA AQUÍ LA URL DE TU CLOUDFLARE WORKER ======
+  const WORKER_URL = https://consultar-datos-sri.wdvelascos.workers.dev";
+  // ===========================================================
+
+  const $ = (id) => document.getElementById(id);
+  const tipoSel = $("tipo"), numInput = $("numero"), btn = $("btn"), hint = $("hint"), out = $("out");
+
+  const HINTS = {
+    cedula: "10 dígitos. Devuelve nombres solo si la persona está registrada en el SRI (tiene RUC).",
+    ruc: "13 dígitos. Devuelve razón social, régimen, contabilidad, retención y más.",
+    pasaporte: "⚠ No existe fuente pública para nombres por pasaporte (requiere convenio con Migración).",
+  };
+  function updateHint() { hint.textContent = HINTS[tipoSel.value] || ""; }
+  tipoSel.addEventListener("change", updateHint);
+  updateHint();
+
+  numInput.addEventListener("keydown", (e) => { if (e.key === "Enter") consultar(); });
+  btn.addEventListener("click", consultar);
+
+  // Validación cédula/RUC ecuatoriano (módulo 10) — solo para UX
+  function cedulaValida(ci) {
+    if (!/^\d{10}$/.test(ci)) return false;
+    const prov = parseInt(ci.slice(0, 2), 10);
+    if (prov < 1 || (prov > 24 && prov !== 30)) return false;
+    const d = ci.split("").map(Number);
+    let suma = 0;
+    for (let i = 0; i < 9; i++) {
+      let v = d[i] * (i % 2 === 0 ? 2 : 1);
+      if (v > 9) v -= 9;
+      suma += v;
+    }
+    const ver = (10 - (suma % 10)) % 10;
+    return ver === d[9];
+  }
+
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, (m) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  }
+  function badge(val) {
+    if (val === "SI") return '<span class="badge b-ok">SÍ</span>';
+    if (val === "NO") return '<span class="badge b-no">NO</span>';
+    return '<span class="badge b-mut">' + esc(val || "—") + "</span>";
+  }
+  function showError(t) { out.innerHTML = '<div class="card"><div class="msg err">' + esc(t) + "</div></div>"; }
+
+  async function consultar() {
+    const tipo = tipoSel.value;
+    const numero = numInput.value.trim();
+    out.innerHTML = "";
+
+    if (!numero) { showError("Ingrese un número."); return; }
+    if (tipo === "pasaporte") { showError(HINTS.pasaporte); return; }
+    if (tipo === "cedula" && !cedulaValida(numero)) { showError("La cédula ingresada no es válida (10 dígitos, módulo 10)."); return; }
+    if (tipo === "ruc" && !/^\d{13}$/.test(numero)) { showError("El RUC debe tener 13 dígitos."); return; }
+
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Consultando…';
+    try {
+      const url = WORKER_URL + "/?tipo=" + encodeURIComponent(tipo) + "&numero=" + encodeURIComponent(numero);
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!data.ok) { showError(data.error || "No se encontraron datos."); return; }
+      render(data);
+    } catch (e) {
+      showError("No se pudo conectar con el servicio. Verifica la URL del Worker. (" + e.message + ")");
+    } finally {
+      btn.disabled = false; btn.textContent = "Consultar";
+    }
+  }
+
+  function render(d) {
+    let html = '<div class="card result">';
+    html += "<h2>" + esc(d.nombres || d.razonSocial) + "</h2>";
+    html += '<div class="ruc">RUC: ' + esc(d.ruc) + " · " + badge(d.estado) + "</div>";
+
+    const fields = [
+      ["Tipo contribuyente", esc(d.tipoContribuyente || "—")],
+      ["Régimen", esc(d.regimen || "—")],
+      ["Actividad económica principal", esc(d.actividadEconomicaPrincipal || "—")],
+      ["Obligado a llevar contabilidad", badge(d.obligadoLlevarContabilidad)],
+      ["Agente de retención", badge(d.agenteRetencion)],
+      ["Contribuyente especial", badge(d.contribuyenteEspecial)],
+      ["Inicio de actividades", esc(d.fechaInicioActividades || "—")],
+      ["Última actualización", esc(d.fechaActualizacion || "—")],
+    ];
+    if (d.categoria) fields.push(["Categoría", esc(d.categoria)]);
+    if (d.fechaCese) fields.push(["Fecha de cese", esc(d.fechaCese)]);
+
+    html += '<div class="grid">';
+    for (const [k, v] of fields) html += '<div class="field"><div class="k">' + k + '</div><div class="v">' + v + "</div></div>";
+    html += "</div>";
+
+    if (d.representantesLegales && d.representantesLegales.length) {
+      html += '<div class="section-title">Representantes legales</div>';
+      html += "<table><thead><tr><th>Identificación</th><th>Nombre</th></tr></thead><tbody>";
+      for (const r of d.representantesLegales)
+        html += "<tr><td>" + esc(r.identificacion) + "</td><td>" + esc(r.nombre) + "</td></tr>";
+      html += "</tbody></table>";
+    }
+
+    if (d.establecimientos && d.establecimientos.length) {
+      html += '<div class="section-title">Establecimientos (' + d.establecimientos.length + ")</div>";
+      html += "<table><thead><tr><th>N°</th><th>Estado</th><th>Dirección</th></tr></thead><tbody>";
+      for (const e of d.establecimientos)
+        html += "<tr><td>" + esc(e.numero) + (e.matriz === "SI" ? " ★" : "") +
+                "</td><td>" + badge(e.estado === "ABIERTO" ? "SI" : e.estado === "CERRADO" ? "NO" : e.estado) +
+                "</td><td>" + esc(e.direccion || "—") + "</td></tr>";
+      html += "</tbody></table>";
+    }
+
+    html += '<p class="footer" style="margin-top:18px">' + esc(d.fuente || "") + "</p>";
+    html += "</div>";
+    out.innerHTML = html;
+  }
+</script>
+</body>
+</html>
