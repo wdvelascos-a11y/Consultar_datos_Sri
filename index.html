@@ -47,6 +47,10 @@
   button:hover { background: var(--navy); }
   button:disabled { opacity: .6; cursor: progress; }
   .hint { font-size: .78rem; color: var(--muted); margin-top: 10px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 18px; }
+  .btn-sm { width: auto; margin-top: 0; padding: 9px 16px; font-size: .88rem; display: inline-flex; align-items: center; gap: 7px; }
+  .btn-pdf { background: #b3261e; } .btn-pdf:hover { background: #8f1d17; }
+  .btn-ghost { background: #eef2f7; color: var(--navy2); } .btn-ghost:hover { background: #e2e8f0; }
 
   .msg { padding: 12px 14px; border-radius: 10px; font-size: .9rem; }
   .msg.err { background: #fdecea; color: var(--err); border: 1px solid #f6c7c2; }
@@ -112,6 +116,8 @@
     </p>
   </div>
 
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="lib/jspdf.plugin.autotable.min.js"></script>
 <script>
   // ====== CONFIGURA AQUÍ LA URL DE TU CLOUDFLARE WORKER ======
   const WORKER_URL = "https://consultar-datos-sri.wdvelascos.workers.dev";
@@ -119,6 +125,14 @@
 
   const $ = (id) => document.getElementById(id);
   const tipoSel = $("tipo"), numInput = $("numero"), btn = $("btn"), hint = $("hint"), out = $("out");
+
+  let lastResult = null;     // guarda la última consulta para exportar a PDF
+  let logoDataUrl = null;    // logo precargado en base64 para incrustar en el PDF
+  fetch("logo.png")
+    .then((r) => (r.ok ? r.blob() : Promise.reject()))
+    .then((b) => new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); }))
+    .then((u) => { logoDataUrl = u; })
+    .catch(() => {});
 
   const HINTS = {
     cedula: "10 dígitos. Devuelve nombres solo si la persona está registrada en el SRI (tiene RUC).",
@@ -183,8 +197,122 @@
     }
   }
 
+  function nuevaConsulta() {
+    lastResult = null;
+    out.innerHTML = "";
+    numInput.value = "";
+    numInput.focus();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function descargarPDF() {
+    const d = lastResult;
+    if (!d) return;
+    if (!(window.jspdf && window.jspdf.jsPDF)) {
+      alert("No se pudo cargar el generador de PDF. Verifica tu conexión a internet e intenta de nuevo.");
+      return;
+    }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    const pw = doc.internal.pageSize.getWidth();
+    const ph = doc.internal.pageSize.getHeight();
+    const M = 40;
+
+    // Banda de marca
+    doc.setFillColor(14, 42, 71);
+    doc.rect(0, 0, pw, 72, "F");
+    if (logoDataUrl) { try { doc.addImage(logoDataUrl, "PNG", M, 16, 40, 40); } catch (e) {} }
+    doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(18);
+    doc.text("Consultax Ec", M + 52, 36);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(199, 215, 232);
+    doc.text("Consulta de Identidad y Contribuyentes · SRI Ecuador", M + 52, 52);
+
+    // Nombre / razón social
+    let y = 98;
+    doc.setTextColor(14, 42, 71); doc.setFont("helvetica", "bold"); doc.setFontSize(14);
+    const nombre = d.nombres || d.razonSocial || "—";
+    const nlines = doc.splitTextToSize(nombre, pw - M * 2);
+    doc.text(nlines, M, y); y += nlines.length * 17 + 2;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(100, 116, 139);
+    doc.text("RUC: " + (d.ruc || "—") + "    ·    Estado: " + (d.estado || "—"), M, y);
+    y += 6;
+
+    const tableBase = {
+      theme: "grid",
+      styles: { fontSize: 9, cellPadding: 5, lineColor: [216, 225, 236], textColor: [30, 41, 59] },
+      headStyles: { fillColor: [23, 62, 99], textColor: 255, fontStyle: "bold" },
+      margin: { left: M, right: M },
+    };
+
+    // Datos principales
+    const rows = [
+      ["Tipo contribuyente", d.tipoContribuyente || "—"],
+      ["Régimen", d.regimen || "—"],
+      ["Actividad económica principal", d.actividadEconomicaPrincipal || "—"],
+      ["Obligado a llevar contabilidad", d.obligadoLlevarContabilidad || "—"],
+      ["Agente de retención", d.agenteRetencion || "—"],
+      ["Contribuyente especial", d.contribuyenteEspecial || "—"],
+      ["Inicio de actividades", d.fechaInicioActividades || "—"],
+      ["Última actualización", d.fechaActualizacion || "—"],
+    ];
+    if (d.categoria) rows.push(["Categoría", d.categoria]);
+    if (d.fechaCese) rows.push(["Fecha de cese", d.fechaCese]);
+
+    doc.autoTable(Object.assign({}, tableBase, {
+      startY: y + 10,
+      body: rows,
+      columnStyles: { 0: { cellWidth: 180, fontStyle: "bold", textColor: [100, 116, 139] } },
+    }));
+    let fy = doc.lastAutoTable.finalY + 22;
+
+    // Representantes legales
+    if (d.representantesLegales && d.representantesLegales.length) {
+      doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(14, 42, 71);
+      doc.text("Representantes legales", M, fy);
+      doc.autoTable(Object.assign({}, tableBase, {
+        startY: fy + 6,
+        head: [["Identificación", "Nombre"]],
+        body: d.representantesLegales.map((r) => [r.identificacion || "—", r.nombre || "—"]),
+      }));
+      fy = doc.lastAutoTable.finalY + 22;
+    }
+
+    // Establecimientos
+    if (d.establecimientos && d.establecimientos.length) {
+      doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(14, 42, 71);
+      doc.text("Establecimientos (" + d.establecimientos.length + ")", M, fy);
+      doc.autoTable(Object.assign({}, tableBase, {
+        startY: fy + 6,
+        head: [["N°", "Estado", "Dirección"]],
+        body: d.establecimientos.map((e) => [
+          (e.numero || "") + (e.matriz === "SI" ? " (Matriz)" : ""),
+          e.estado || "—",
+          e.direccion || "—",
+        ]),
+        columnStyles: { 0: { cellWidth: 70 }, 1: { cellWidth: 70 } },
+      }));
+    }
+
+    // Pie de página en todas las hojas
+    const fecha = new Date().toLocaleString("es-EC");
+    const pages = doc.getNumberOfPages();
+    for (let i = 1; i <= pages; i++) {
+      doc.setPage(i);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(150, 160, 175);
+      doc.text("Fuente: SRI (datos públicos) · Generado por Consultax Ec · " + fecha, M, ph - 20);
+      doc.text("Página " + i + "/" + pages, pw - M, ph - 20, { align: "right" });
+    }
+
+    doc.save("Consultax_" + d.tipo + "_" + (d.ruc || "consulta") + ".pdf");
+  }
+
   function render(d) {
+    lastResult = d;
     let html = '<div class="card result">';
+    html += '<div class="actions">';
+    html += '<button class="btn-sm btn-pdf" onclick="descargarPDF()">⬇ Descargar PDF</button>';
+    html += '<button class="btn-sm btn-ghost" onclick="nuevaConsulta()">↻ Nueva consulta</button>';
+    html += "</div>";
     html += "<h2>" + esc(d.nombres || d.razonSocial) + "</h2>";
     html += '<div class="ruc">RUC: ' + esc(d.ruc) + " · " + badge(d.estado) + "</div>";
 
